@@ -1,10 +1,18 @@
 # PATCHBAY (`patchboy-vibe-code`)
 
+**Patch a prompt. Jam a live app.**
+
+---
+
+## Interface Preview
+
+![PATCHBAY 01 Deck — Synth Prompt Console & Illuminated Starter Pads](docs/assets/patchbay-deck.png)
+
+![PATCHBAY 02 Studio — Patch Console, Live Signal Chain & Recessed Monitor Bay](docs/assets/patchbay-studio.png)
+
 ### 🚀 [Open Live Interactive Preview →](https://rickylambert87.github.io/patchboy-vibe-code/)
 
 **Direct link (ready to link from your portfolio):** https://rickylambert87.github.io/patchboy-vibe-code/
-
-**Patch a prompt. Jam a live app.**
 
 ---
 
@@ -17,14 +25,6 @@
 
 > [!NOTE]
 > **Static Preview vs. Full Live App:** GitHub Pages can only host static files (`docs/index.html`), so the live link above showcases the full interactive interface without a backend. Running real AI code generation, login, and PostgreSQL storage requires a full-stack Next.js host (such as Vercel) and valid `.env` credentials.
-
----
-
-## Interface Preview
-
-![PATCHBAY 01 Deck — Synth Prompt Console & Illuminated Starter Pads](docs/assets/patchbay-deck.png)
-
-![PATCHBAY 02 Studio — Patch Console, Live Signal Chain & Recessed Monitor Bay](docs/assets/patchbay-studio.png)
 
 ---
 
