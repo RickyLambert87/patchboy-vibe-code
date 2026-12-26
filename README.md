@@ -1,8 +1,10 @@
 # PATCHBAY (`patchboy-vibe-code`)
 
-**Patch a prompt. Jam a live app.**
+### 🚀 [Open Live Interactive Preview →](https://rickylambert87.github.io/patchboy-vibe-code/)
 
-**Live UI Preview (GitHub Pages):** https://rickylambert87.github.io/patchboy-vibe-code/
+**Direct link (ready to link from your portfolio):** https://rickylambert87.github.io/patchboy-vibe-code/
+
+**Patch a prompt. Jam a live app.**
 
 ---
 
