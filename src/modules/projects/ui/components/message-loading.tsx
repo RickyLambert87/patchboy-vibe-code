@@ -1,33 +1,34 @@
+"use client";
+
 import Image from "next/image";
 import { useState, useEffect } from "react";
 
-const ShimmerMessages = () => {
-  const messages = [
-    "Thinking...",
-    "Loading...",
-    "Generating...",
-    "Analyzing your request...",
-    "Building your website...",
-    "Crafting components...",
-    "Optimizing layout...",
-    "Adding final touches...",
-    "Almost ready...",
-  ];
+const LOADING_MESSAGES = [
+  "Thinking...",
+  "Preparing sandbox...",
+  "Analysing your request...",
+  "Building your application...",
+  "Crafting components...",
+  "Optimising layout...",
+  "Adding final touches...",
+  "Almost ready...",
+] as const;
 
+const ShimmerMessages = () => {
   const [currentMessageIndex, setCurrentMessageIndex] = useState(0);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setCurrentMessageIndex((prev) => (prev + 1) % messages.length);
+      setCurrentMessageIndex((prev) => (prev + 1) % LOADING_MESSAGES.length);
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [messages.length]);
+  }, []);
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-base text-muted-foreground animate-pulse">
-        {messages[currentMessageIndex]}
+    <div className="flex items-center gap-2" role="status" aria-live="polite">
+      <span className="text-base text-muted-foreground motion-safe:animate-pulse">
+        {LOADING_MESSAGES[currentMessageIndex]}
       </span>
     </div>
   );

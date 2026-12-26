@@ -1,17 +1,23 @@
 import { z } from "zod";
 import { generateSlug } from "random-word-slugs";
+import { TRPCError } from "@trpc/server";
 
 import { prisma } from "@/lib/db";
-import { TRPCError } from "@trpc/server";
 import { inngest } from "@/inngest/client";
-import { consumeCredits } from "@/lib/usage";
+import {
+  CreditsExhaustedError,
+  consumeCredits,
+  refundCreditsForUser,
+} from "@/lib/usage";
 import { protectedProcedure, createTRPCRouter } from "@/trpc/init";
 
 export const projectsRouter = createTRPCRouter({
   getOne: protectedProcedure
-    .input(z.object({
-      id: z.string().min(1, { message: "Id is required" }),
-    }))
+    .input(
+      z.object({
+        id: z.string().min(1, { message: "Id is required" }),
+      }),
+    )
     .query(async ({ input, ctx }) => {
       const existingProject = await prisma.project.findUnique({
         where: {
@@ -26,65 +32,84 @@ export const projectsRouter = createTRPCRouter({
 
       return existingProject;
     }),
-  getMany: protectedProcedure
-    .query(async ({ ctx }) => {
-      const projects = await prisma.project.findMany({
-        where: {
-          userId: ctx.auth.userId,
-        },
-        orderBy: {
-          updatedAt: "desc",
-        },
-      });
+  getMany: protectedProcedure.query(async ({ ctx }) => {
+    const projects = await prisma.project.findMany({
+      where: {
+        userId: ctx.auth.userId,
+      },
+      orderBy: {
+        updatedAt: "desc",
+      },
+    });
 
-      return projects;
-    }),
+    return projects;
+  }),
   create: protectedProcedure
     .input(
       z.object({
-        value: z.string()
+        value: z
+          .string()
+          .trim()
           .min(1, { message: "Value is required" })
-          .max(10000, { message: "Value is too long" })
+          .max(10000, { message: "Value is too long" }),
       }),
     )
     .mutation(async ({ input, ctx }) => {
+      let consumed: Awaited<ReturnType<typeof consumeCredits>>;
+
       try {
-        await consumeCredits();
+        consumed = await consumeCredits();
       } catch (error) {
-        if (error instanceof Error) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Something went wrong" });
-        } else {
+        if (error instanceof CreditsExhaustedError) {
           throw new TRPCError({
             code: "TOO_MANY_REQUESTS",
-            message: "You have run out of credits"
+            message: error.message,
           });
         }
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Unable to verify credits right now. Please try again.",
+        });
       }
 
-      const createdProject = await prisma.project.create({
-        data: {
-          userId: ctx.auth.userId,
-          name: generateSlug(2, {
-            format: "kebab",
-          }),
-          messages: {
-            create: {
-              content: input.value,
-              role: "USER",
-              type: "RESULT",
-            }
-          }
-        }
-      });
+      try {
+        const createdProject = await prisma.project.create({
+          data: {
+            userId: ctx.auth.userId,
+            name: generateSlug(2, {
+              format: "kebab",
+            }),
+            messages: {
+              create: {
+                content: input.value,
+                role: "USER",
+                type: "RESULT",
+              },
+            },
+          },
+          include: {
+            messages: {
+              select: { id: true },
+              take: 1,
+            },
+          },
+        });
 
-      await inngest.send({
-        name: "code-agent/run",
-        data: {
-          value: input.value,
-          projectId: createdProject.id,
-        },
-      });
+        await inngest.send({
+          name: "code-agent/run",
+          data: {
+            value: input.value,
+            projectId: createdProject.id,
+            messageId: createdProject.messages[0]?.id,
+            userId: consumed.userId,
+            hasProAccess: consumed.hasProAccess,
+          },
+        });
 
-      return createdProject;
+        return createdProject;
+      } catch (error) {
+        await refundCreditsForUser(consumed.userId, consumed.hasProAccess);
+        throw error;
+      }
     }),
 });

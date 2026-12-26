@@ -11,22 +11,25 @@ import { Button } from "@/components/ui/button";
 
 export const ProjectsList = () => {
   const trpc = useTRPC();
-  const { user } = useUser();
-  const { data: projects } = useQuery(trpc.projects.getMany.queryOptions());
+  const { user, isLoaded } = useUser();
+  const { data: projects } = useQuery({
+    ...trpc.projects.getMany.queryOptions(),
+    enabled: Boolean(isLoaded && user),
+  });
 
-  if (!user) return null;
+  if (!isLoaded || !user) return null;
+
+  const heading = user.firstName
+    ? `${user.firstName}'s Projects`
+    : "Your Projects";
 
   return (
-    <div className="w-full bg-white dark:bg-sidebar rounded-xl p-8 border flex flex-col gap-y-6 sm:gap-y-4">
-      <h2 className="text-2xl font-semibold">
-        {user?.firstName}&apos;s Vibes
-      </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+    <div className="w-full bg-white dark:bg-sidebar rounded-xl p-6 sm:p-8 border flex flex-col gap-y-6 sm:gap-y-4">
+      <h2 className="text-2xl font-semibold">{heading}</h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {projects?.length === 0 && (
-          <div className="col-span-full text-center">
-            <p className="text-sm text-muted-foreground">
-              No projects found
-            </p>
+          <div className="col-span-full text-center py-4">
+            <p className="text-sm text-muted-foreground">No projects yet</p>
           </div>
         )}
         {projects?.map((project) => (
@@ -37,18 +40,16 @@ export const ProjectsList = () => {
             asChild
           >
             <Link href={`/projects/${project.id}`}>
-              <div className="flex items-center gap-x-4">
+              <div className="flex items-center gap-x-4 min-w-0">
                 <Image
                   src="/logo.svg"
-                  alt="Vibe"
+                  alt=""
                   width={32}
                   height={32}
-                  className="object-contain"
+                  className="object-contain shrink-0"
                 />
-                <div className="flex flex-col">
-                  <h3 className="truncate font-medium">
-                    {project.name}
-                  </h3>
+                <div className="flex flex-col min-w-0">
+                  <h3 className="truncate font-medium">{project.name}</h3>
                   <p className="text-sm text-muted-foreground">
                     {formatDistanceToNow(project.updatedAt, {
                       addSuffix: true,

@@ -15,7 +15,7 @@ export const PROJECT_TEMPLATES = [
     emoji: "📋",
     title: "Build a kanban board",
     prompt:
-      "Build a kanban board with drag-and-drop using react-beautiful-dnd and support for adding and removing tasks with local state. Use consistent spacing, column widths, and hover effects for a polished UI.",
+      "Build a kanban board with drag-and-drop using @dnd-kit/core and @dnd-kit/sortable (or native HTML5 drag-and-drop) and support for adding, editing, and removing tasks with local state. Use consistent spacing, column widths, and hover effects for a polished UI.",
   },
   {
     emoji: "🗂️",
@@ -46,5 +46,5 @@ export const PROJECT_TEMPLATES = [
     title: "Build a Spotify clone",
     prompt:
       "Build a Spotify-style music player with a sidebar for playlists, a main area for song details, and playback controls. Use local state for managing playback and song selection. Prioritize layout balance and intuitive control placement for a smooth user experience. Use dark mode.",
-  }
+  },
 ] as const;

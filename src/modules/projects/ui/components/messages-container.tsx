@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 
@@ -12,26 +14,39 @@ interface Props {
   projectId: string;
   activeFragment: Fragment | null;
   setActiveFragment: (fragment: Fragment | null) => void;
-};
+  onUserSelectFragment?: (fragment: Fragment | null) => void;
+}
 
-export const MessagesContainer = ({ 
+export const MessagesContainer = ({
   projectId,
   activeFragment,
-  setActiveFragment
+  setActiveFragment,
+  onUserSelectFragment,
 }: Props) => {
   const trpc = useTRPC();
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastAssistantMessageIdRef = useRef<string | null>(null);
 
-  const { data: messages } = useSuspenseQuery(trpc.messages.getMany.queryOptions({
-    projectId: projectId,
-  }, {
-    refetchInterval: 2000,
-  }));
+  // Poll only while waiting for an active assistant generation
+  const { data: messages } = useSuspenseQuery(
+    trpc.messages.getMany.queryOptions(
+      {
+        projectId,
+      },
+      {
+        refetchInterval: (query) => {
+          const items = query.state.data;
+          if (!items || items.length === 0) return false;
+          const latest = items[items.length - 1];
+          return latest?.role === "USER" ? 2000 : false;
+        },
+      },
+    ),
+  );
 
   useEffect(() => {
     const lastAssistantMessage = messages.findLast(
-      (message) => message.role === "ASSISTANT"
+      (message) => message.role === "ASSISTANT",
     );
 
     if (
@@ -62,7 +77,10 @@ export const MessagesContainer = ({
               fragment={message.fragment}
               createdAt={message.createdAt}
               isActiveFragment={activeFragment?.id === message.fragment?.id}
-              onFragmentClick={() => setActiveFragment(message.fragment)}
+              onFragmentClick={() => {
+                setActiveFragment(message.fragment);
+                onUserSelectFragment?.(message.fragment);
+              }}
               type={message.type}
             />
           ))}
@@ -71,7 +89,10 @@ export const MessagesContainer = ({
         </div>
       </div>
       <div className="relative p-3 pt-1">
-        <div className="absolute -top-6 left-0 right-0 h-6 bg-gradient-to-b from-transparent to-background pointer-events-none" />
+        <div
+          aria-hidden="true"
+          className="absolute -top-6 left-0 right-0 h-6 bg-gradient-to-b from-transparent to-background pointer-events-none"
+        />
         <MessageForm projectId={projectId} />
       </div>
     </div>
