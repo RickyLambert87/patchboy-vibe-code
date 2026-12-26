@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PATCHBAY — Patch a prompt. Jam a live app.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ============================================================
+       PATCHBAY DESIGN TOKENS — Tactile Studio Synth Hardware (Dark)
+       ============================================================ */
+    :root {
+      --font-sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --chassis: #121311;
+      --faceplate: #1A1C19;
+      --faceplate-raised: #222521;
+      --screen-well: #0A0B0A;
+      --pad-surface: #20231F;
+      --pad-hover: #282C27;
+
+      --edge-light: #2E322C;
+      --edge-strong: #3C423A;
+      --edge-dark: #070807;
+
+      --ink-bright: #F2F4EE;
+      --ink-secondary: #B8BEB2;
+      --ink-etched: #858C80;
+
+      --acid: #C8FF2E;
+      --acid-hover: #D6FF61;
+      --acid-shadow: #7BA312;
+      --acid-ink: #0C0E0A;
+      --acid-soft: rgba(200, 255, 46, 0.12);
+
+      --tangerine: #FF5C28;
+      --tangerine-soft: rgba(255, 92, 40, 0.16);
+      --tangerine-text: #FF8A65;
+
+      --led-green: #22C55E;
+      --led-green-bg: rgba(34, 197, 94, 0.14);
+      --led-green-text: #86EFAC;
+
+      --led-red: #EF4444;
+      --led-red-bg: rgba(239, 68, 68, 0.15);
+      --led-red-text: #FCA5A5;
+
+      /* Code Console Syntax */
+      --syn-kw: #FF8A65;
+      --syn-fn: #7DD3FC;
+      --syn-str: #C8FF2E;
+      --syn-type: #FCD34D;
+      --syn-cm: #7A8275;
+
+      --r-sm: 4px;
+      --r-md: 8px;
+      --r-lg: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background-color: var(--chassis);
+      color: var(--ink-bright);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.48;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    button, a, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--acid);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    @keyframes ledPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+    .led-pulse { animation: ledPulse 1.5s ease-in-out infinite; }
+
+    /* Subtle tactile chassis dot-perforation texture */
+    .chassis-grid {
+      background-image: radial-gradient(rgba(242, 244, 238, 0.055) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    /* ============================================================
+       HARDWARE LED INDICATORS & TAGS
+       ============================================================ */
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .led-live { background: var(--led-green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+    .led-busy { background: var(--tangerine); box-shadow: 0 0 8px rgba(255, 92, 40, 0.75); }
+    .led-err { background: var(--led-red); box-shadow: 0 0 8px rgba(239, 68, 68, 0.65); }
+    .led-off { background: #444A42; }
+    .led-acid { background: var(--acid); box-shadow: 0 0 8px rgba(200, 255, 46, 0.7); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: var(--r-sm);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+
+    .badge-live { background: var(--led-green-bg); color: var(--led-green-text); border-color: rgba(34, 197, 94, 0.28); }
+    .badge-busy { background: var(--tangerine-soft); color: var(--tangerine-text); border-color: rgba(255, 92, 40, 0.35); }
+    .badge-err { background: var(--led-red-bg); color: var(--led-red-text); border-color: rgba(239, 68, 68, 0.32); }
+    .badge-dim { background: var(--screen-well); color: var(--ink-etched); border-color: var(--edge-light); }
+
+    /* ============================================================
+       TACTILE HARDWARE KEYS
+       ============================================================ */
+    .key-acid {
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: var(--r-md);
+      border: 1px solid #E3FF8A;
+      background: var(--acid);
+      color: var(--acid-ink);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--acid-shadow), 0 6px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .key-acid:hover { background: var(--acid-hover); }
+    .key-acid:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--acid-shadow);
+    }
+
+    .key-chassis {
+      min-height: 40px;
+      padding: 0 13px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--edge-strong);
+      background: linear-gradient(180deg, #262A25 0%, #1C1F1B 100%);
+      color: var(--ink-bright);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--edge-dark), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      white-space: nowrap;
+      transition: border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .key-chassis:hover { border-color: #535B50; }
+    .key-chassis:active { transform: translateY(1px); }
+
+    /* ============================================================
+       TOP HARDWARE RACK BAR (Zero unrequested toggles)
+       ============================================================ */
+    .rack-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      min-height: 58px;
+      padding: 0 18px;
+      background: linear-gradient(180deg, #1E211D 0%, #161815 100%);
+      border-bottom: 1px solid var(--edge-dark);
+      box-shadow: inset 0 -1px 0 var(--edge-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .brand-word {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--ink-bright);
+    }
+
+    .sys-readout {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: var(--r-sm);
+      background: var(--screen-well);
+      border: 1px solid var(--edge-light);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--ink-etched);
+    }
+
+    .mode-bank {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--r-md);
+      background: var(--screen-well);
+      border: 1px solid var(--edge-light);
+    }
+
+    .mode-key {
+      position: relative;
+      min-height: 36px;
+      padding: 6px 14px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-etched);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .mode-key:hover { color: var(--ink-bright); }
+
+    .mode-key[aria-selected="true"] {
+      background: var(--faceplate-raised);
+      border-color: var(--edge-strong);
+      color: var(--ink-bright);
+      box-shadow: inset 0 2px 0 var(--acid);
+    }
+
+    .rack-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .oled-meter {
+      padding: 5px 11px;
+      border-radius: var(--r-sm);
+      background: var(--screen-well);
+      border: 1px solid var(--edge-light);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--acid);
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.7);
+      white-space: nowrap;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ============================================================
+       SCREEN 01: SYNTH DECK LAUNCHER
+       ============================================================ */
+    .deck-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 20px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .deck-hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .deck-hero h1 {
+      font-size: clamp(2.15rem, 4.4vw, 3.35rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.05;
+    }
+
+    .deck-hero h1 span { color: var(--acid); }
+
+    .deck-hero p {
+      color: var(--ink-secondary);
+      font-size: 0.98rem;
+      margin-top: 8px;
+      max-width: 560px;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Central Hardware Console Deck */
+    .console-chassis {
+      background: linear-gradient(180deg, #1E211D 0%, #171916 100%);
+      border: 1px solid var(--edge-strong);
+      border-radius: var(--r-lg);
+      padding: 18px;
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .console-top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-etched);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .oled-prompt-well {
+      background: var(--screen-well);
+      border: 1px solid var(--edge-light);
+      border-radius: var(--r-md);
+      box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+
+    .oled-prompt-well:focus-within {
+      border-color: var(--acid);
+    }
+
+    .oled-textarea {
+      width: 100%;
+      min-height: 102px;
+      padding: 16px 18px;
+      border: none;
+      background: transparent;
+      resize: vertical;
+      font-size: 1.04rem;
+      line-height: 1.55;
+      color: var(--ink-bright);
+      caret-color: var(--acid);
+      outline: none;
+    }
+
+    .oled-textarea::placeholder { color: #676E62; }
+
+    .transport-bar {
+      padding: 10px 14px;
+      border-top: 1px solid #1E211D;
+      background: #0F110F;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* MPC / OP-1 Drum-Machine Starter Pads */
+    .pads-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-etched);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pad-bank {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .pad-btn {
+      position: relative;
+      min-height: 76px;
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--edge-strong);
+      background: linear-gradient(180deg, #252924 0%, #1C1F1B 100%);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      box-shadow: 0 3px 0 var(--edge-dark), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+    }
+
+    .pad-btn:hover {
+      border-color: #545D50;
+      background: linear-gradient(180deg, #2B302A 0%, #20241F 100%);
+    }
+
+    .pad-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--edge-dark);
+    }
+
+    .pad-btn.lit {
+      border-color: var(--acid);
+      box-shadow: 0 2px 0 var(--edge-dark), inset 0 0 0 1px rgba(200, 255, 46, 0.25);
+    }
+
+    .pad-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--ink-etched);
+    }
+
+    .pad-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink-bright);
+    }
+
+    .pad-sub {
+      font-size: 0.74rem;
+      color: var(--ink-etched);
+    }
+
+    /* Modular Project Rack */
+    .rack-module {
+      background: var(--faceplate);
+      border: 1px solid var(--edge-light);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+    }
+
+    .rack-module-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--edge-light);
+      background: #161815;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .rack-search {
+      min-height: 38px;
+      min-width: 240px;
+      padding: 0 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--edge-light);
+      background: var(--screen-well);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--ink-bright);
+    }
+
+    .cartridge-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--edge-light);
+    }
+
+    .cartridge {
+      padding: 16px 18px;
+      background: var(--faceplate);
+      border: none;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: background-color 0.12s ease;
+    }
+
+    .cartridge:hover { background: var(--faceplate-raised); }
+
+    .cartridge-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cartridge-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink-bright);
+    }
+
+    .cartridge-meta {
+      font-size: 0.8rem;
+      color: var(--ink-secondary);
+    }
+
+    .cartridge-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-etched);
+      padding-top: 8px;
+      border-top: 1px solid #242823;
+    }
+
+    /* ============================================================
+       SCREEN 02: LIVE STUDIO CONSOLE
+       ============================================================ */
+    .studio-shell {
+      height: calc(100vh - 58px);
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      overflow: hidden;
+    }
+
+    .mobile-transport {
+      display: none;
+      padding: 8px 10px;
+      gap: 6px;
+      background: #151714;
+      border-bottom: 1px solid var(--edge-light);
+    }
+
+    .console-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--faceplate);
+      border-right: 1px solid var(--edge-light);
+      min-height: 0;
+    }
+
+    .strip-bar {
+      min-height: 50px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--edge-light);
+      background: #161815;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .signal-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg-patch-user {
+      padding: 11px 13px;
+      border-radius: var(--r-md);
+      background: var(--faceplate-raised);
+      border: 1px solid var(--edge-light);
+      border-left: 3px solid var(--acid);
+      font-size: 0.87rem;
+      color: var(--ink-bright);
+    }
+
+    .msg-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--ink-etched);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .msg-patch-ai {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.87rem;
+      color: var(--ink-secondary);
+    }
+
+    .snap-card {
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--edge-strong);
+      background: var(--screen-well);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s ease;
+    }
+
+    .snap-card:hover { border-color: var(--acid); }
+
+    /* Interactive Signal Chain Monitor (Building / Error states) */
+    .signal-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 13px;
+      border-radius: var(--r-md);
+      background: var(--screen-well);
+      border: 1px solid var(--edge-strong);
+    }
+    .signal-box.visible { display: flex; }
+
+    .signal-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-secondary);
+      padding-top: 6px;
+      border-top: 1px solid #1C1F1B;
+    }
+
+    .console-composer {
+      padding: 12px;
+      border-top: 1px solid var(--edge-light);
+      background: #151714;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .credit-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--ink-etched);
+    }
+
+    .mini-deck {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--r-md);
+      background: var(--screen-well);
+      border: 1px solid var(--edge-light);
+    }
+
+    .mini-deck:focus-within { border-color: var(--acid); }
+
+    .mini-deck textarea {
+      flex: 1;
+      border: none;
+      background: transparent;
+      resize: none;
+      min-height: 38px;
+      font-size: 0.87rem;
+      color: var(--ink-bright);
+      caret-color: var(--acid);
+      outline: none;
+    }
+
+    /* Right Recessed Monitor Bay */
+    .monitor-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--chassis);
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .state-rack {
+      padding: 7px 14px;
+      border-bottom: 1px solid var(--edge-light);
+      background: #141613;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+    }
+
+    .mini-switch {
+      min-height: 28px;
+      padding: 3px 9px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--edge-light);
+      background: var(--faceplate);
+      color: var(--ink-etched);
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .mini-switch[aria-pressed="true"] {
+      background: var(--acid-soft);
+      border-color: var(--acid);
+      color: var(--acid);
+    }
+
+    .url-strip {
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--edge-light);
+      background: var(--faceplate);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .url-screen {
+      flex: 1;
+      min-width: 0;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--edge-light);
+      background: var(--screen-well);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    .url-val {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ink-secondary);
+    }
+
+    .expired-strip {
+      display: none;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255, 92, 40, 0.35);
+      background: var(--tangerine-soft);
+      color: var(--tangerine-text);
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.82rem;
+      flex-wrap: wrap;
+    }
+    .expired-strip.visible { display: flex; }
+
+    .monitor-bay {
+      flex: 1;
+      overflow: auto;
+      padding: 18px;
+      background: var(--screen-well);
+      box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.8);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 0;
+    }
+
+    .monitor-frame {
+      width: 100%;
+      max-width: 100%;
+      background: #141614;
+      border: 1px solid var(--edge-strong);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      transition: max-width 0.2s ease;
+    }
+    .monitor-frame[data-vp="tablet"] { max-width: 740px; }
+    .monitor-frame[data-vp="mobile"] { max-width: 390px; }
+
+    .empty-bay {
+      display: none;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      background: var(--screen-well);
+      text-align: center;
+    }
+    .empty-bay.visible { display: flex; }
+
+    .empty-screen-card {
+      max-width: 360px;
+      padding: 26px;
+      border-radius: var(--r-md);
+      border: 1px dashed var(--edge-strong);
+      background: var(--faceplate);
+    }
+
+    /* Mock Generated App Inside Preview Monitor */
+    .app-bar {
+      padding: 14px 18px;
+      border-bottom: 1px solid #262A25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #181B17;
+    }
+
+    .app-content {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .app-kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 12px;
+    }
+
+    .app-kpi {
+      padding: 14px;
+      border-radius: var(--r-sm);
+      background: #0F110F;
+      border: 1px solid #262A25;
+    }
+
+    .app-table {
+      border-radius: var(--r-sm);
+      border: 1px solid #262A25;
+      overflow: hidden;
+      font-size: 0.82rem;
+    }
+
+    .app-row {
+      display: grid;
+      grid-template-columns: 1.4fr 0.9fr 0.9fr;
+      padding: 10px 14px;
+      border-bottom: 1px solid #222621;
+      align-items: center;
+      gap: 8px;
+    }
+    .app-row:last-child { border-bottom: none; }
+    .app-th {
+      background: #1A1D19;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      color: var(--ink-etched);
+    }
+
+    /* Code Console Tab */
+    .preview-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .preview-wrap.hidden { display: none; }
+
+    .code-wrap {
+      display: none;
+      flex: 1;
+      grid-template-columns: 230px 1fr;
+      min-height: 0;
+    }
+    .code-wrap.active { display: grid; }
+
+    .file-rack {
+      border-right: 1px solid var(--edge-light);
+      background: var(--faceplate);
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .file-key {
+      width: 100%;
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .file-key:hover { background: var(--faceplate-raised); }
+    .file-key[aria-selected="true"] {
+      background: var(--acid-soft);
+      border-color: rgba(200, 255, 46, 0.38);
+      color: var(--acid);
+      font-weight: 700;
+    }
+
+    .code-console {
+      display: flex;
+      flex-direction: column;
+      background: var(--screen-well);
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .code-pre {
+      flex: 1;
+      overflow: auto;
+      padding: 18px 20px;
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+      line-height: 1.7;
+      color: var(--ink-bright);
+    }
+
+    /* ============================================================
+       SCREEN 03: CREDITS & MODULES (PRICING)
+       ============================================================ */
+    .credits-wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 52px 20px 80px;
+    }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 32px;
+    }
+
+    .plan-module {
+      background: linear-gradient(180deg, #1E211D 0%, #161815 100%);
+      border: 1px solid var(--edge-light);
+      border-radius: var(--r-lg);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .plan-module.pro {
+      border-color: var(--acid);
+      box-shadow: 0 0 0 1px rgba(200, 255, 46, 0.25), 0 18px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .plan-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+      flex: 1;
+      padding-top: 14px;
+      border-top: 1px solid var(--edge-light);
+    }
+
+    /* ============================================================
+       MOBILE RESPONSIVE (< 860px)
+       ============================================================ */
+    @media (max-width: 860px) {
+      .hide-mobile { display: none !important; }
+
+      .rack-bar {
+        flex-wrap: wrap;
+        padding: 8px 12px;
+        gap: 8px;
+      }
+
+      .mode-bank {
+        width: 100%;
+        order: 3;
+      }
+
+      .mode-key {
+        flex: 1;
+        justify-content: center;
+        padding: 6px 8px;
+        font-size: 0.68rem;
+      }
+
+      .deck-wrap { padding: 24px 14px 56px; }
+      .pad-bank { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cartridge-grid { grid-template-columns: 1fr; }
+      .rack-search { min-width: 0; width: 100%; }
+
+      .studio-shell {
+        display: flex;
+        flex-direction: column;
+        height: calc(100dvh - 104px);
+      }
+
+      .mobile-transport { display: flex; }
+
+      .console-pane,
+      .monitor-pane {
+        flex: 1;
+        border-right: none;
+      }
+
+      .studio-shell[data-mobile="chat"] .monitor-pane { display: none; }
+      .studio-shell[data-mobile="preview"] .console-pane,
+      .studio-shell[data-mobile="code"] .console-pane { display: none; }
+
+      .monitor-bay { padding: 12px; }
+
+      .code-wrap.active {
+        grid-template-columns: 1fr;
+        grid-template-rows: 175px 1fr;
+      }
+      .file-rack {
+        border-right: none;
+        border-bottom: 1px solid var(--edge-light);
+      }
+
+      .modules-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="chassis-grid">
+  <!-- ============================================================
+       TOP HARDWARE RACK BAR (Zero unrequested theme/motion toggles)
+       ============================================================ -->
+  <header class="rack-bar">
+    <a href="#" class="brand-link" onclick="switchScreen('deck'); return false;">
+      <!-- Custom SVG Patchbay Modular Jack Emblem -->
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="26" height="26" rx="6" fill="#0A0B0A" stroke="#3C423A" stroke-width="1.5" />
+        <circle cx="9" cy="9" r="3" stroke="#C8FF2E" stroke-width="1.6" />
+        <circle cx="19" cy="9" r="2.5" stroke="#535B50" stroke-width="1.5" />
+        <circle cx="9" cy="19" r="2.5" stroke="#535B50" stroke-width="1.5" />
+        <circle cx="19" cy="19" r="3" stroke="#C8FF2E" stroke-width="1.6" />
+        <path d="M11 11C13.5 13.5 14.5 14.5 17 17" stroke="#C8FF2E" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <span class="brand-word">PATCHBAY</span>
+      <span class="sys-readout hide-mobile">
+        <span class="led led-live"></span>
+        <span>NEXT 15 · E2B</span>
+      </span>
+    </a>
+
+    <nav class="mode-bank" role="tablist" aria-label="Patchbay modes">
+      <button class="mode-key" role="tab" id="nav-deck" aria-selected="true" onclick="switchScreen('deck')">01 Deck</button>
+      <button class="mode-key" role="tab" id="nav-studio" aria-selected="false" onclick="switchScreen('studio')">02 Studio</button>
+      <button class="mode-key" role="tab" id="nav-credits" aria-selected="false" onclick="switchScreen('credits')">03 Credits</button>
+    </nav>
+
+    <div class="rack-right">
+      <span class="mono hide-mobile" style="font-size:0.72rem; color: var(--ink-etched);">RICKY</span>
+      <span class="oled-meter tabular">98 CR</span>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       SCREEN 01: SYNTH DECK LAUNCHER
+       ============================================================ -->
+  <main id="screen-deck" class="screen active">
+    <div class="deck-wrap">
+      <section class="deck-hero">
+        <div>
+          <h1>Patch a prompt.<br /><span>Jam a live app.</span></h1>
+          <p>
+            Describe what you want to build, spin up an isolated Next.js 15 sandbox, and iterate live without losing a single file.
+          </p>
+        </div>
+        <div class="telemetry-strip">
+          <span class="badge badge-live"><span class="led led-live"></span>Sandboxes Ready</span>
+          <span class="badge badge-dim">Auto-Refund on Error</span>
+        </div>
+      </section>
+
+      <!-- Central Tactile Prompt Console + Starter Pads -->
+      <section class="console-chassis" aria-label="Prompt composer deck">
+        <div class="console-top-strip">
+          <span>PROMPT DECK // CH 01</span>
+          <span class="tabular" id="charReadout">0 / 10,000 CHARS</span>
+        </div>
+
+        <div class="oled-prompt-well">
+          <textarea
+            id="deckPrompt"
+            class="oled-textarea"
+            aria-label="Describe the web app you want to build"
+            placeholder="Patch your idea here — e.g. Build a synth-inspired habit tracker with streak heatmaps, sound-free tactile switches, and local storage..."
+            oninput="updateReadout(this)"
+          ></textarea>
+          <div class="transport-bar">
+            <span class="mono hide-mobile" style="font-size:0.7rem; color: var(--ink-etched);">
+              CTRL / ⌘ + ENTER TO LAUNCH SANDBOX
+            </span>
+            <button class="key-acid" onclick="switchScreen('studio')">
+              <span aria-hidden="true">▶</span>
+              <span>Patch &amp; Run</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pads-label">
+          <span>STARTER PADS — TAP TO LOAD PRESET</span>
+          <span class="hide-mobile">6 REACT 19 PRESETS</span>
+        </div>
+
+        <div class="pad-bank">
+          <button class="pad-btn" onclick="triggerPad(this, 'Build a real-time analytics dashboard with tabular stat modules, filterable activity table, and clean dark studio panels.')">
+            <div class="pad-head">
+              <span>PAD 01</span>
+              <span class="led led-off"></span>
+            </div>
+            <div>
+              <div class="pad-title">Ops Dashboard</div>
+              <div class="pad-sub">KPI grid + live filters</div>
+            </div>
+          </button>
+
+          <button class="pad-btn" onclick="triggerPad(this, 'Build a kanban board using @dnd-kit/core and @dnd-kit/sortable with smooth drag-and-drop columns and local state.')">
+            <div class="pad-head">
+              <span>PAD 02</span>
+              <span class="led led-off"></span>
+            </div>
+            <div>
+              <div class="pad-title">Kanban (@dnd-kit)</div>
+              <div class="pad-sub">React 19 drag &amp; drop</div>
+            </div>
+          </button>
+
+          <button class="pad-btn" onclick="triggerPad(this, 'Build a dark vinyl storefront with genre filters, quick-view drawer, and interactive cart bag.')">
+            <div class="pad-head">
+              <span>PAD 03</span>
+              <span class="led led-off"></span>
+            </div>
+            <div>
+              <div class="pad-title">Drop Storefront</div>
+              <div class="pad-sub">Catalogue + live cart</div>
+            </div>
+          </button>
+
+          <button class="pad-btn" onclick="triggerPad(this, 'Build a music player deck with playlists, track scrubber, queue drawer, and keyboard shortcuts.')">
+            <div class="pad-head">
+              <span>PAD 04</span>
+              <span class="led led-off"></span>
+            </div>
+            <div>
+              <div class="pad-title">Beat Player</div>
+              <div class="pad-sub">Playlists + transport bar</div>
+            </div>
+          </button>
+
+          <button class="pad-btn" onclick="triggerPad(this, 'Build a studio file manager with nested folders, rename/delete modals, and instant search.')">
+            <div class="pad-head">
+              <span>PAD 05</span>
+              <span class="led led-off"></span>
+            </div>
+            <div>
+              <div class="pad-title">File Vault</div>
+              <div class="pad-sub">Tree explorer + actions</div>
+            </div>
+          </button>
+
+          <button class="pad-btn" onclick="triggerPad(this, 'Build a video streaming homepage with category tabs, responsive cards, and modal preview player.')">
+            <div class="pad-head">
+              <span>PAD 06</span>
+              <span class="led led-off"></span>
+            </div>
+            <div>
+              <div class="pad-title">Stream Hub</div>
+              <div class="pad-sub">Grid + modal player</div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- Modular Saved Projects Rack -->
+      <section class="rack-module" aria-label="Saved project patches">
+        <div class="rack-module-head">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <strong class="mono" style="font-size:0.82rem; letter-spacing:0.08em;">SAVED PATCHES</strong>
+            <span class="badge badge-dim tabular" id="patchCount">04 CHANNELS</span>
+          </div>
+          <input
+            type="search"
+            class="rack-search"
+            aria-label="Filter saved projects"
+            placeholder="Filter patches..."
+            oninput="filterPatches(this.value)"
+          />
+        </div>
+
+        <div class="cartridge-grid" id="cartridgeGrid">
+          <button class="cartridge" data-name="amber-harbour ops dashboard" onclick="openPatch('live')">
+            <div class="cartridge-top">
+              <span class="mono" style="font-size:0.7rem; color: var(--ink-etched);">CH 04</span>
+              <span class="badge badge-live tabular"><span class="led led-live"></span>Live · 26m</span>
+            </div>
+            <div>
+              <div class="cartridge-name">amber-harbour</div>
+              <div class="cartridge-meta">Ops Dashboard · 6 source files</div>
+            </div>
+            <div class="cartridge-foot">
+              <span>4 MINS AGO</span>
+              <span style="color: var(--acid); font-weight:700;">OPEN STUDIO →</span>
+            </div>
+          </button>
+
+          <button class="cartridge" data-name="quiet-compass kanban board" onclick="openPatch('expired')">
+            <div class="cartridge-top">
+              <span class="mono" style="font-size:0.7rem; color: var(--ink-etched);">CH 03</span>
+              <span class="badge badge-dim"><span class="led led-off"></span>Sleeping</span>
+            </div>
+            <div>
+              <div class="cartridge-name">quiet-compass</div>
+              <div class="cartridge-meta">Kanban Sprint Board · 9 source files</div>
+            </div>
+            <div class="cartridge-foot">
+              <span>2 DAYS AGO</span>
+              <span style="color: var(--tangerine-text); font-weight:700;">WAKE SANDBOX →</span>
+            </div>
+          </button>
+
+          <button class="cartridge" data-name="linen-market drop storefront" onclick="openPatch('building')">
+            <div class="cartridge-top">
+              <span class="mono" style="font-size:0.7rem; color: var(--ink-etched);">CH 02</span>
+              <span class="badge badge-busy"><span class="led led-busy led-pulse"></span>Patching 3/4</span>
+            </div>
+            <div>
+              <div class="cartridge-name">linen-market</div>
+              <div class="cartridge-meta">Drop Storefront · 8 source files</div>
+            </div>
+            <div class="cartridge-foot">
+              <span>ACTIVE RUN</span>
+              <span style="color: var(--tangerine-text); font-weight:700;">WATCH SIGNAL →</span>
+            </div>
+          </button>
+
+          <button class="cartridge" data-name="north-folio file vault" onclick="openPatch('error')">
+            <div class="cartridge-top">
+              <span class="mono" style="font-size:0.7rem; color: var(--ink-etched);">CH 01</span>
+              <span class="badge badge-err"><span class="led led-err"></span>Refunded</span>
+            </div>
+            <div>
+              <div class="cartridge-name">north-folio</div>
+              <div class="cartridge-meta">File Vault · 1 credit returned</div>
+            </div>
+            <div class="cartridge-foot">
+              <span>YESTERDAY</span>
+              <span style="color: var(--led-red-text); font-weight:700;">RETRY PATCH →</span>
+            </div>
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       SCREEN 02: LIVE STUDIO CONSOLE
+       ============================================================ -->
+  <section id="screen-studio" class="screen" aria-label="Patchbay Live Studio">
+    <div class="studio-shell" id="studioShell" data-mobile="chat">
+      <!-- Mobile Transport Tabs -->
+      <div class="mobile-transport" role="tablist" aria-label="Mobile studio panels">
+        <button class="mode-key" style="flex:1; justify-content:center;" id="mob-chat" aria-selected="true" onclick="setMobile('chat')">Chat</button>
+        <button class="mode-key" style="flex:1; justify-content:center;" id="mob-preview" aria-selected="false" onclick="setMobile('preview')">Preview</button>
+        <button class="mode-key" style="flex:1; justify-content:center;" id="mob-code" aria-selected="false" onclick="setMobile('code')">Code</button>
+      </div>
+
+      <!-- Left Patch Console -->
+      <aside class="console-pane">
+        <div class="strip-bar">
+          <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+            <strong class="mono" style="font-size:0.78rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">CH 04 · amber-harbour</strong>
+            <span class="badge badge-live" id="studioLedBadge"><span class="led led-live"></span>Live</span>
+          </div>
+          <button class="key-chassis" style="min-height:34px; padding:0 10px;" onclick="switchScreen('deck')">← Deck</button>
+        </div>
+
+        <div class="signal-feed">
+          <div class="msg-patch-user">
+            <div class="msg-meta">
+              <span>INPUT 01 · RICKY</span>
+              <span class="tabular">18:14</span>
+            </div>
+            Build a dark ops dashboard with 3 live KPI readouts and a recent deployments table.
+          </div>
+
+          <div class="msg-patch-ai">
+            <div class="msg-meta">
+              <span style="color: var(--acid);">◆ PATCHBAY</span>
+              <span class="tabular">18:15</span>
+            </div>
+            <p>
+              Patched the ops dashboard inside your E2B sandbox with tabular KPI readouts and a clean deployments table. All 6 files are saved.
+            </p>
+            <button class="snap-card" onclick="setStage('preview'); setMobile('preview');">
+              <div>
+                <div class="mono" style="font-size:0.66rem; color: var(--acid); font-weight:700;">SNAP 01 · ACTIVE</div>
+                <div style="font-weight:700; font-size:0.88rem; color: var(--ink-bright);">Ops Dashboard</div>
+                <div class="mono" style="font-size:0.68rem; color: var(--ink-etched);">6 files · HTTPS sandbox</div>
+              </div>
+              <span class="mono" style="color: var(--acid); font-weight:700;" aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <div class="msg-patch-user">
+            <div class="msg-meta">
+              <span>INPUT 02 · RICKY</span>
+              <span class="tabular">18:22</span>
+            </div>
+            Keep everything we built and add a status filter bar above the table.
+          </div>
+
+          <!-- BUILDING STATE -->
+          <div id="stateBuilding" class="signal-box" role="status" aria-live="polite">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span class="mono" style="font-size:0.7rem; font-weight:700; color: var(--ink-bright);">SIGNAL CHAIN · 6 FILES HYDRATED</span>
+              <span class="badge badge-busy"><span class="led led-busy led-pulse"></span>Patching</span>
+            </div>
+            <div class="signal-row">
+              <span>[01] E2B SANDBOX LINKED</span>
+              <span class="tabular" style="color: var(--led-green-text);">0.4s</span>
+            </div>
+            <div class="signal-row">
+              <span>[02] READ app/page.tsx</span>
+              <span class="tabular" style="color: var(--led-green-text);">0.9s</span>
+            </div>
+            <div class="signal-row" style="color: var(--ink-bright); font-weight:700;">
+              <span>[03] PATCHING deployments-table.tsx</span>
+              <span style="color: var(--tangerine-text);">LIVE</span>
+            </div>
+          </div>
+
+          <!-- ERROR + REFUND STATE -->
+          <div id="stateError" class="signal-box" style="border-color: rgba(239, 68, 68, 0.45); background: #1C1111;" role="alert">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span class="mono" style="font-size:0.7rem; font-weight:700; color: var(--led-red-text);">SIGNAL INTERRUPTED</span>
+              <span class="badge badge-err">1 CR REFUNDED</span>
+            </div>
+            <p style="font-size:0.82rem; color: var(--led-red-text);">
+              The sandbox run failed before completing. Your credit was automatically restored — re-run whenever you&apos;re ready.
+            </p>
+          </div>
+        </div>
+
+        <div class="console-composer">
+          <div class="credit-line tabular">
+            <span><strong style="color: var(--acid);">98</strong> CREDITS LEFT · RESETS 29D 14H</span>
+            <a href="#" onclick="switchScreen('credits'); return false;" style="color: var(--tangerine-text); font-weight:700; text-decoration:none;">PRO</a>
+          </div>
+          <div class="mini-deck">
+            <textarea aria-label="Patch follow-up instructions" placeholder="Tweak or add a feature..."></textarea>
+            <button class="key-acid" style="min-width:44px; min-height:40px; padding:0 12px;" aria-label="Send prompt">▶</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Recessed Monitor Bay -->
+      <section class="monitor-pane">
+        <div class="strip-bar">
+          <div class="mode-bank hide-mobile" role="tablist" aria-label="Preview or Code">
+            <button class="mode-key" id="tab-preview" aria-selected="true" onclick="setStage('preview')">Preview</button>
+            <button class="mode-key" id="tab-code" aria-selected="false" onclick="setStage('code')">Code (3)</button>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:6px; margin-left:auto;">
+            <div class="hide-mobile" style="display:inline-flex; gap:4px;" aria-label="Preview width">
+              <button class="mini-switch" id="vp-desktop" aria-pressed="true" onclick="setVp('desktop')">1440</button>
+              <button class="mini-switch" id="vp-tablet" aria-pressed="false" onclick="setVp('tablet')">768</button>
+              <button class="mini-switch" id="vp-mobile" aria-pressed="false" onclick="setVp('mobile')">390</button>
+            </div>
+            <button class="key-chassis" style="min-height:32px; padding:0 10px; font-size:0.68rem;" onclick="zipDemo(this)">↓ ZIP</button>
+          </div>
+        </div>
+
+        <!-- Prototype Real State Switcher -->
+        <div class="state-rack">
+          <span style="color: var(--ink-etched); font-weight:700;">TEST LIVE STATES:</span>
+          <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            <button class="mini-switch" id="st-live" aria-pressed="true" onclick="setState('live')">Live</button>
+            <button class="mini-switch" id="st-building" aria-pressed="false" onclick="setState('building')">Patching</button>
+            <button class="mini-switch" id="st-expired" aria-pressed="false" onclick="setState('expired')">Expired</button>
+            <button class="mini-switch" id="st-error" aria-pressed="false" onclick="setState('error')">Error</button>
+            <button class="mini-switch" id="st-empty" aria-pressed="false" onclick="setState('empty')">Empty</button>
+          </div>
+        </div>
+
+        <!-- LIVE PREVIEW PANE -->
+        <div id="panePreview" class="preview-wrap">
+          <div class="url-strip">
+            <button class="key-chassis" style="min-width:36px; min-height:36px; padding:0;" aria-label="Refresh sandbox preview">↻</button>
+            <div class="url-screen">
+              <span class="url-val">https://3000-patchbay-8f2a.e2b.app</span>
+              <span style="color: var(--led-green-text); font-weight:700; flex-shrink:0;">HTTPS ✓</span>
+            </div>
+            <button class="key-chassis" style="min-width:36px; min-height:36px; padding:0;" aria-label="Open preview in new tab">↗</button>
+          </div>
+
+          <div id="expiredStrip" class="expired-strip" role="status">
+            <span><strong>Sandbox went to sleep after 30 min.</strong> All 6 files are safely saved in PostgreSQL.</span>
+            <button class="key-acid" style="min-height:36px; padding:0 14px;" onclick="setState('live')">⚡ Wake Sandbox</button>
+          </div>
+
+          <div id="emptyBay" class="empty-bay">
+            <div class="empty-screen-card">
+              <div class="mono" style="font-size:0.7rem; color: var(--acid); font-weight:700; margin-bottom:8px;">NO SIGNAL YET</div>
+              <h3 style="font-size:1.25rem; font-weight:700; margin-bottom:6px;">Monitor bay is armed.</h3>
+              <p style="font-size:0.84rem; color: var(--ink-etched);">
+                Your live Next.js preview will boot here automatically as soon as the current build finishes.
+              </p>
+            </div>
+          </div>
+
+          <div id="monitorBay" class="monitor-bay">
+            <div id="monitorFrame" class="monitor-frame" data-vp="desktop">
+              <div class="app-bar">
+                <strong style="font-size:0.9rem;">Harbour Ops</strong>
+                <span class="badge badge-live"><span class="led led-live"></span>Operational</span>
+              </div>
+              <div class="app-content">
+                <div class="app-kpis">
+                  <div class="app-kpi">
+                    <div class="mono" style="font-size:0.66rem; color: var(--ink-etched);">LIVE SANDBOXES</div>
+                    <div class="tabular" style="font-size:1.5rem; font-weight:700; margin-top:4px; color: var(--acid);">14</div>
+                  </div>
+                  <div class="app-kpi">
+                    <div class="mono" style="font-size:0.66rem; color: var(--ink-etched);">MEDIAN PATCH</div>
+                    <div class="tabular" style="font-size:1.5rem; font-weight:700; margin-top:4px;">18.4s</div>
+                  </div>
+                  <div class="app-kpi">
+                    <div class="mono" style="font-size:0.66rem; color: var(--ink-etched);">UPTIME</div>
+                    <div class="tabular" style="font-size:1.5rem; font-weight:700; margin-top:4px; color: var(--led-green-text);">99.4%</div>
+                  </div>
+                </div>
+
+                <div class="app-table">
+                  <div class="app-row app-th">
+                    <span>Channel</span>
+                    <span>Branch</span>
+                    <span>Signal</span>
+                  </div>
+                  <div class="app-row">
+                    <strong>amber-harbour #42</strong>
+                    <span class="mono" style="color: var(--ink-etched);">main</span>
+                    <span class="badge badge-live" style="width:fit-content;">Live</span>
+                  </div>
+                  <div class="app-row">
+                    <strong>quiet-compass #19</strong>
+                    <span class="mono" style="color: var(--ink-etched);">feat/dnd</span>
+                    <span class="badge badge-busy" style="width:fit-content;">Patching</span>
+                  </div>
+                  <div class="app-row">
+                    <strong>linen-market #07</strong>
+                    <span class="mono" style="color: var(--ink-etched);">main</span>
+                    <span class="badge badge-live" style="width:fit-content;">Live</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CODE CONSOLE PANE -->
+        <div id="paneCode" class="code-wrap">
+          <div class="file-rack" role="tree" aria-label="Project source files">
+            <div class="mono" style="font-size:0.66rem; color: var(--ink-etched); font-weight:700; padding:4px 8px;">APP/</div>
+            <button class="file-key" role="treeitem" aria-selected="true" id="f-page" onclick="selectFile('page')">page.tsx</button>
+            <button class="file-key" role="treeitem" aria-selected="false" id="f-table" onclick="selectFile('table')">deployments-table.tsx</button>
+            <button class="file-key" role="treeitem" aria-selected="false" id="f-stats" onclick="selectFile('stats')">stats-grid.tsx</button>
+          </div>
+          <div class="code-console">
+            <div class="strip-bar" style="min-height:42px;">
+              <span class="mono" id="codePath" style="font-size:0.72rem; color: var(--ink-secondary);">app / page.tsx</span>
+              <button class="key-chassis" style="min-height:30px; padding:0 10px; font-size:0.68rem;" onclick="copySrc(this)">Copy</button>
+            </div>
+            <pre class="code-pre" id="codeBody"></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       SCREEN 03: CREDITS & MODULES
+       ============================================================ -->
+  <section id="screen-credits" class="screen" aria-label="Patchbay Credits and Plans">
+    <div class="credits-wrap">
+      <span class="badge badge-dim" style="margin-bottom:14px;">MONTHLY CREDIT RACK</span>
+      <h1 style="font-size: clamp(2rem, 4vw, 2.9rem); font-weight:700; letter-spacing:-0.03em; line-height:1.1;">
+        Build freely. <span style="color: var(--acid);">Never pay</span> for failed runs.
+      </h1>
+      <p style="color: var(--ink-secondary); margin-top:10px; max-width:540px;">
+        Every account gets isolated Next.js 15 E2B sandboxes, iterative file persistence, and instant credit refunds if a build ever drops.
+      </p>
+
+      <div class="modules-grid">
+        <div class="plan-module">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="mono" style="font-size:0.74rem; color: var(--ink-etched); font-weight:700;">MOD 01 // STARTER</span>
+            <span class="badge badge-dim">FREE</span>
+          </div>
+          <div class="tabular" style="font-size:2.6rem; font-weight:700; line-height:1;">
+            £0 <span class="mono" style="font-size:0.78rem; color: var(--ink-etched); font-weight:400;">/ MONTH</span>
+          </div>
+          <ul class="plan-list">
+            <li>✓ 2 monthly sandbox build credits</li>
+            <li>✓ Isolated live Next.js 15 E2B previews</li>
+            <li>✓ Full source inspector &amp; clipboard copy</li>
+            <li>✓ Automatic credit refund on failed builds</li>
+          </ul>
+          <button class="key-chassis" style="min-height:44px;" onclick="switchScreen('deck')">Stay on Starter</button>
+        </div>
+
+        <div class="plan-module pro">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="mono" style="font-size:0.74rem; color: var(--acid); font-weight:700;">MOD 02 // STUDIO PRO</span>
+            <span class="badge badge-live">RECOMMENDED</span>
+          </div>
+          <div class="tabular" style="font-size:2.6rem; font-weight:700; line-height:1;">
+            £19 <span class="mono" style="font-size:0.78rem; color: var(--ink-etched); font-weight:400;">/ MONTH</span>
+          </div>
+          <ul class="plan-list">
+            <li>✓ 100 monthly sandbox build credits</li>
+            <li>✓ One-click Wake for sleeping sandboxes</li>
+            <li>✓ Export complete Next.js app as ZIP</li>
+            <li>✓ Priority build queue &amp; fast summaries</li>
+          </ul>
+          <button class="key-acid" onclick="switchScreen('studio')">▶ Upgrade to Studio Pro</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const FILES = {
+      page: {
+        path: "app / page.tsx",
+        html: `<span style="color:var(--syn-str)">"use client"</span>;\n\n<span style="color:var(--syn-kw)">import</span> { StatsGrid } <span style="color:var(--syn-kw)">from</span> <span style="color:var(--syn-str)">"./stats-grid"</span>;\n<span style="color:var(--syn-kw)">import</span> { DeploymentsTable } <span style="color:var(--syn-kw)">from</span> <span style="color:var(--syn-str)">"./deployments-table"</span>;\n\n<span style="color:var(--syn-kw)">export default function</span> <span style="color:var(--syn-fn)">OpsPage</span>() {\n  <span style="color:var(--syn-kw)">return</span> (\n    &lt;<span style="color:var(--syn-type)">main</span> className=<span style="color:var(--syn-str)">"mx-auto max-w-5xl p-6 space-y-6"</span>&gt;\n      &lt;<span style="color:var(--syn-type)">StatsGrid</span> /&gt;\n      &lt;<span style="color:var(--syn-type)">DeploymentsTable</span> /&gt;\n    &lt;/<span style="color:var(--syn-type)">main</span>&gt;\n  );\n}`
+      },
+      table: {
+        path: "app / deployments-table.tsx",
+        html: `<span style="color:var(--syn-cm)">// Previous files are hydrated across follow-up turns</span>\n<span style="color:var(--syn-kw)">export function</span> <span style="color:var(--syn-fn)">DeploymentsTable</span>() {\n  <span style="color:var(--syn-kw)">const</span> channels = [\n    { id: <span style="color:var(--syn-str)">"amber-harbour #42"</span>, signal: <span style="color:var(--syn-str)">"Live"</span> },\n    { id: <span style="color:var(--syn-str)">"quiet-compass #19"</span>, signal: <span style="color:var(--syn-str)">"Patching"</span> },\n  ];\n  <span style="color:var(--syn-kw)">return</span> channels.length;\n}`
+      },
+      stats: {
+        path: "app / stats-grid.tsx",
+        html: `<span style="color:var(--syn-kw)">export function</span> <span style="color:var(--syn-fn)">StatsGrid</span>() {\n  <span style="color:var(--syn-kw)">return</span> &lt;<span style="color:var(--syn-type)">section</span> className=<span style="color:var(--syn-str)">"grid gap-3 sm:grid-cols-3"</span> /&gt;;\n}`
+      }
+    };
+
+    function switchScreen(name) {
+      ["deck", "studio", "credits"].forEach((s) => {
+        document.getElementById("screen-" + s).classList.toggle("active", s === name);
+        document.getElementById("nav-" + s).setAttribute("aria-selected", String(s === name));
+      });
+    }
+
+    function updateReadout(el) {
+      document.getElementById("charReadout").textContent = el.value.length.toLocaleString() + " / 10,000 CHARS";
+    }
+
+    function triggerPad(btn, prompt) {
+      document.querySelectorAll(".pad-btn").forEach((p) => {
+        p.classList.remove("lit");
+        const dot = p.querySelector(".led");
+        if (dot) dot.className = "led led-off";
+      });
+      btn.classList.add("lit");
+      const dot = btn.querySelector(".led");
+      if (dot) dot.className = "led led-acid";
+      const area = document.getElementById("deckPrompt");
+      area.value = prompt;
+      updateReadout(area);
+      area.focus();
+    }
+
+    function filterPatches(query) {
+      const q = query.trim().toLowerCase();
+      const items = document.querySelectorAll("#cartridgeGrid .cartridge");
+      let shown = 0;
+      items.forEach((item) => {
+        const ok = !q || item.dataset.name.includes(q);
+        item.style.display = ok ? "flex" : "none";
+        if (ok) shown++;
+      });
+      document.getElementById("patchCount").textContent =
+        String(shown).padStart(2, "0") + (shown === 1 ? " CHANNEL" : " CHANNELS");
+    }
+
+    function openPatch(state) {
+      switchScreen("studio");
+      setState(state);
+    }
+
+    function setStage(tab) {
+      document.getElementById("tab-preview").setAttribute("aria-selected", String(tab === "preview"));
+      document.getElementById("tab-code").setAttribute("aria-selected", String(tab === "code"));
+      document.getElementById("panePreview").classList.toggle("hidden", tab !== "preview");
+      document.getElementById("paneCode").classList.toggle("active", tab === "code");
+    }
+
+    function setMobile(pane) {
+      document.getElementById("studioShell").setAttribute("data-mobile", pane);
+      ["chat", "preview", "code"].forEach((p) => {
+        document.getElementById("mob-" + p).setAttribute("aria-selected", String(p === pane));
+      });
+      if (pane === "preview") setStage("preview");
+      if (pane === "code") setStage("code");
+    }
+
+    function setVp(vp) {
+      document.getElementById("monitorFrame").setAttribute("data-vp", vp);
+      ["desktop", "tablet", "mobile"].forEach((v) => {
+        document.getElementById("vp-" + v).setAttribute("aria-pressed", String(v === vp));
+      });
+    }
+
+    function setState(state) {
+      ["live", "building", "expired", "error", "empty"].forEach((s) => {
+        document.getElementById("st-" + s).setAttribute("aria-pressed", String(s === state));
+      });
+
+      document.getElementById("stateBuilding").classList.toggle("visible", state === "building");
+      document.getElementById("stateError").classList.toggle("visible", state === "error");
+      document.getElementById("expiredStrip").classList.toggle("visible", state === "expired");
+      document.getElementById("emptyBay").classList.toggle("visible", state === "empty");
+      document.getElementById("monitorBay").style.display = state === "empty" ? "none" : "flex";
+
+      const badge = document.getElementById("studioLedBadge");
+      if (state === "live") {
+        badge.className = "badge badge-live";
+        badge.innerHTML = '<span class="led led-live"></span>Live';
+      } else if (state === "building") {
+        badge.className = "badge badge-busy";
+        badge.innerHTML = '<span class="led led-busy led-pulse"></span>Patching';
+      } else if (state === "expired") {
+        badge.className = "badge badge-dim";
+        badge.innerHTML = '<span class="led led-off"></span>Sleeping';
+      } else if (state === "error") {
+        badge.className = "badge badge-err";
+        badge.innerHTML = '<span class="led led-err"></span>Refunded';
+      } else {
+        badge.className = "badge badge-dim";
+        badge.innerHTML = '<span class="led led-off"></span>Armed';
+      }
+    }
+
+    function selectFile(key) {
+      ["page", "table", "stats"].forEach((k) => {
+        document.getElementById("f-" + k).setAttribute("aria-selected", String(k === key));
+      });
+      document.getElementById("codePath").textContent = FILES[key].path;
+      document.getElementById("codeBody").innerHTML = FILES[key].html;
+    }
+
+    function copySrc(btn) {
+      btn.textContent = "COPIED ✓";
+      setTimeout(() => (btn.textContent = "COPY"), 1400);
+    }
+
+    function zipDemo(btn) {
+      const orig = btn.textContent;
+      btn.textContent = "PACKING...";
+      setTimeout(() => (btn.textContent = "SAVED ✓"), 450);
+      setTimeout(() => (btn.textContent = orig), 1600);
+    }
+
+    selectFile("page");
+    setState("live");
+  </script>
+</body>
+</html>
