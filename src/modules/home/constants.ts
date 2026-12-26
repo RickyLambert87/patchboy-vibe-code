@@ -1,50 +1,44 @@
 export const PROJECT_TEMPLATES = [
   {
-    emoji: "🎬",
-    title: "Build a Netflix clone",
+    code: "PAD 01",
+    title: "Ops Dashboard",
+    subtitle: "KPI grid + live filters",
     prompt:
-      "Build a Netflix-style homepage with a hero banner (use a nice, dark-mode compatible gradient here), movie sections, responsive cards, and a modal for viewing details using mock data and local state. Use dark mode.",
+      "Create an operations dashboard with a sidebar, tabular stat cards, a chart placeholder, and a filterable table with pagination using local state. Use clear visual grouping and a sharp dark studio aesthetic.",
   },
   {
-    emoji: "📦",
-    title: "Build an admin dashboard",
+    code: "PAD 02",
+    title: "Kanban (@dnd-kit)",
+    subtitle: "React 19 drag & drop",
     prompt:
-      "Create an admin dashboard with a sidebar, stat cards, a chart placeholder, and a basic table with filter and pagination using local state. Use clear visual grouping and balance in your design for a modern, professional look.",
+      "Build a kanban board with drag-and-drop using @dnd-kit/core and @dnd-kit/sortable (or native HTML5 drag-and-drop) and support for adding, editing, and removing tasks with local state. Use consistent spacing, column widths, and crisp hover states.",
   },
   {
-    emoji: "📋",
-    title: "Build a kanban board",
+    code: "PAD 03",
+    title: "Drop Storefront",
+    subtitle: "Catalogue + live cart",
     prompt:
-      "Build a kanban board with drag-and-drop using @dnd-kit/core and @dnd-kit/sortable (or native HTML5 drag-and-drop) and support for adding, editing, and removing tasks with local state. Use consistent spacing, column widths, and hover effects for a polished UI.",
+      "Build a dark vinyl & hardware storefront with category filters, a responsive product grid, quick-view details, and local cart logic to add and remove items with live subtotal calculation.",
   },
   {
-    emoji: "🗂️",
-    title: "Build a file manager",
+    code: "PAD 04",
+    title: "Beat Player",
+    subtitle: "Playlists + transport bar",
     prompt:
-      "Build a file manager with folder list, file grid, and options to rename or delete items using mock data and local state. Focus on spacing, clear icons, and visual distinction between folders and files.",
+      "Build a studio music player deck with a playlist sidebar, active track detail panel, queue drawer, and responsive playback transport controls using local state and dark mode.",
   },
   {
-    emoji: "📺",
-    title: "Build a YouTube clone",
+    code: "PAD 05",
+    title: "File Vault",
+    subtitle: "Tree explorer + actions",
     prompt:
-      "Build a YouTube-style homepage with mock video thumbnails, a category sidebar, and a modal preview with title and description using local state. Ensure clean alignment and a well-organized grid layout.",
+      "Build a studio file manager with nested folder navigation, file grid, instant search, and options to rename or delete items using mock data and local state.",
   },
   {
-    emoji: "🛍️",
-    title: "Build a store page",
+    code: "PAD 06",
+    title: "Stream Hub",
+    subtitle: "Grid + modal player",
     prompt:
-      "Build a store page with category filters, a product grid, and local cart logic to add and remove items. Focus on clear typography, spacing, and button states for a great e-commerce UI.",
-  },
-  {
-    emoji: "🏡",
-    title: "Build an Airbnb clone",
-    prompt:
-      "Build an Airbnb-style listings grid with mock data, filter sidebar, and a modal with property details using local state. Use card spacing, soft shadows, and clean layout for a welcoming design.",
-  },
-  {
-    emoji: "🎵",
-    title: "Build a Spotify clone",
-    prompt:
-      "Build a Spotify-style music player with a sidebar for playlists, a main area for song details, and playback controls. Use local state for managing playback and song selection. Prioritize layout balance and intuitive control placement for a smooth user experience. Use dark mode.",
+      "Build a video streaming homepage with a hero banner, category tabs, responsive media cards, and a modal preview player with title and description using mock data and local state. Use dark mode.",
   },
 ] as const;

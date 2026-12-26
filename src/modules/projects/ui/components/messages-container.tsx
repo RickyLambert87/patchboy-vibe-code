@@ -27,7 +27,7 @@ export const MessagesContainer = ({
   const bottomRef = useRef<HTMLDivElement>(null);
   const lastAssistantMessageIdRef = useRef<string | null>(null);
 
-  // Poll only while waiting for an active assistant generation
+  // Poll only while waiting for an active assistant build
   const { data: messages } = useSuspenseQuery(
     trpc.messages.getMany.queryOptions(
       {
@@ -66,33 +66,27 @@ export const MessagesContainer = ({
   const isLastMessageUser = lastMessage?.role === "USER";
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="pt-2 pr-1">
-          {messages.map((message) => (
-            <MessageCard
-              key={message.id}
-              content={message.content}
-              role={message.role}
-              fragment={message.fragment}
-              createdAt={message.createdAt}
-              isActiveFragment={activeFragment?.id === message.fragment?.id}
-              onFragmentClick={() => {
-                setActiveFragment(message.fragment);
-                onUserSelectFragment?.(message.fragment);
-              }}
-              type={message.type}
-            />
-          ))}
-          {isLastMessageUser && <MessageLoading />}
-          <div ref={bottomRef} />
-        </div>
+    <div className="flex flex-col flex-1 min-h-0 bg-[#1A1C19]">
+      <div className="flex-1 min-h-0 overflow-y-auto pt-3">
+        {messages.map((message) => (
+          <MessageCard
+            key={message.id}
+            content={message.content}
+            role={message.role}
+            fragment={message.fragment}
+            createdAt={message.createdAt}
+            isActiveFragment={activeFragment?.id === message.fragment?.id}
+            onFragmentClick={() => {
+              setActiveFragment(message.fragment);
+              onUserSelectFragment?.(message.fragment);
+            }}
+            type={message.type}
+          />
+        ))}
+        {isLastMessageUser && <MessageLoading />}
+        <div ref={bottomRef} />
       </div>
-      <div className="relative p-3 pt-1">
-        <div
-          aria-hidden="true"
-          className="absolute -top-6 left-0 right-0 h-6 bg-gradient-to-b from-transparent to-background pointer-events-none"
-        />
+      <div className="p-3 border-t border-[#2E322C] bg-[#151714]">
         <MessageForm projectId={projectId} />
       </div>
     </div>

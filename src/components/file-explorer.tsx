@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { CopyCheckIcon, CopyIcon } from "lucide-react";
+import { CopyCheckIcon, CopyIcon, DownloadIcon } from "lucide-react";
 import {
   useState,
   useMemo,
@@ -13,9 +13,9 @@ import {
 
 import { Hint } from "@/components/hint";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Button } from "@/components/ui/button";
 import { CodeView } from "@/components/code-view";
 import { convertFilesToTreeItems } from "@/lib/utils";
+import { downloadFilesAsZip } from "@/lib/zip";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -39,7 +39,10 @@ function getLanguageFromExtension(filename: string): string {
   return extension || "text";
 }
 
-function hasFile(files: FileCollection, filePath: string | null): filePath is string {
+function hasFile(
+  files: FileCollection,
+  filePath: string | null,
+): filePath is string {
   return Boolean(
     filePath !== null && Object.prototype.hasOwnProperty.call(files, filePath),
   );
@@ -62,11 +65,13 @@ const FileBreadcrumb = ({ filePath }: FileBreadcrumbProps) => {
           <Fragment key={`${segment}-${index}`}>
             <BreadcrumbItem>
               {isLast ? (
-                <BreadcrumbPage className="font-medium">
+                <BreadcrumbPage className="font-mono text-xs font-bold text-[#F2F4EE]">
                   {segment}
                 </BreadcrumbPage>
               ) : (
-                <span className="text-muted-foreground">{segment}</span>
+                <span className="font-mono text-xs text-[#858C80]">
+                  {segment}
+                </span>
               )}
             </BreadcrumbItem>
             {!isLast && <BreadcrumbSeparator />}
@@ -81,7 +86,9 @@ const FileBreadcrumb = ({ filePath }: FileBreadcrumbProps) => {
     return (
       <>
         <BreadcrumbItem>
-          <span className="text-muted-foreground">{firstSegment}</span>
+          <span className="font-mono text-xs text-[#858C80]">
+            {firstSegment}
+          </span>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
@@ -89,7 +96,9 @@ const FileBreadcrumb = ({ filePath }: FileBreadcrumbProps) => {
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbPage className="font-medium">{lastSegment}</BreadcrumbPage>
+          <BreadcrumbPage className="font-mono text-xs font-bold text-[#F2F4EE]">
+            {lastSegment}
+          </BreadcrumbPage>
         </BreadcrumbItem>
       </>
     );
@@ -104,9 +113,13 @@ const FileBreadcrumb = ({ filePath }: FileBreadcrumbProps) => {
 
 interface FileExplorerProps {
   files: FileCollection;
+  projectName?: string;
 }
 
-export const FileExplorer = ({ files }: FileExplorerProps) => {
+export const FileExplorer = ({
+  files,
+  projectName = "patchbay-app",
+}: FileExplorerProps) => {
   const isMobile = useIsMobile();
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -115,7 +128,6 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
     return fileKeys.length > 0 ? fileKeys[0] : null;
   });
 
-  // Keep selectedFile valid when the user switches to a different fragment
   useEffect(() => {
     if (!hasFile(files, selectedFile)) {
       const fileKeys = Object.keys(files).sort();
@@ -160,15 +172,24 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
     }
   }, [selectedFile, files]);
 
+  const handleDownloadZip = useCallback(() => {
+    try {
+      downloadFilesAsZip(files, projectName);
+      toast.success("Downloaded project source as ZIP.");
+    } catch {
+      toast.error("Unable to package ZIP archive.");
+    }
+  }, [files, projectName]);
+
   return (
     <ResizablePanelGroup
       direction={isMobile ? "vertical" : "horizontal"}
       className="h-full"
     >
       <ResizablePanel
-        defaultSize={isMobile ? 35 : 30}
+        defaultSize={isMobile ? 35 : 28}
         minSize={20}
-        className="bg-sidebar min-h-0"
+        className="bg-[#1A1C19] min-h-0"
       >
         <TreeView
           data={treeData}
@@ -176,32 +197,53 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
           onSelect={handleFileSelect}
         />
       </ResizablePanel>
-      <ResizableHandle className="hover:bg-primary transition-colors" />
+      <ResizableHandle className="bg-[#2E322C] hover:bg-[#C8FF2E] transition-colors" />
       <ResizablePanel
-        defaultSize={isMobile ? 65 : 70}
+        defaultSize={isMobile ? 65 : 72}
         minSize={40}
-        className="min-h-0"
+        className="min-h-0 bg-[#0A0B0A]"
       >
         {hasFile(files, selectedFile) ? (
           <div className="h-full w-full flex flex-col min-h-0">
-            <div className="border-b bg-sidebar px-4 py-2 flex justify-between items-center gap-x-2">
+            <div className="border-b border-[#2E322C] bg-[#161815] px-4 py-2 flex justify-between items-center gap-x-2">
               <FileBreadcrumb filePath={selectedFile} />
-              <Hint text={copied ? "Copied" : "Copy to clipboard"} side="bottom">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="ml-auto"
-                  onClick={handleCopy}
-                  disabled={copied}
-                  aria-label="Copy file contents"
+              <div className="ml-auto flex items-center gap-1.5">
+                <Hint text="Download all files as ZIP" side="bottom">
+                  <button
+                    type="button"
+                    onClick={handleDownloadZip}
+                    aria-label="Download project as ZIP"
+                    className="pb-key-chassis min-h-8 px-2.5 rounded font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5"
+                  >
+                    <DownloadIcon className="size-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">ZIP</span>
+                  </button>
+                </Hint>
+                <Hint
+                  text={copied ? "Copied" : "Copy to clipboard"}
+                  side="bottom"
                 >
-                  {copied ? (
-                    <CopyCheckIcon aria-hidden="true" />
-                  ) : (
-                    <CopyIcon aria-hidden="true" />
-                  )}
-                </Button>
-              </Hint>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    disabled={copied}
+                    aria-label="Copy file contents"
+                    className="pb-key-chassis min-h-8 px-2.5 rounded font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5"
+                  >
+                    {copied ? (
+                      <CopyCheckIcon
+                        className="size-3.5 text-[#C8FF2E]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <CopyIcon className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {copied ? "Copied" : "Copy"}
+                    </span>
+                  </button>
+                </Hint>
+              </div>
             </div>
             <div className="flex-1 overflow-auto min-h-0">
               <CodeView
@@ -211,8 +253,8 @@ export const FileExplorer = ({ files }: FileExplorerProps) => {
             </div>
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground p-4">
-            Select a file to view its contents
+          <div className="flex h-full items-center justify-center font-mono text-xs uppercase tracking-wider text-[#858C80] p-4">
+            Select a file to inspect its source
           </div>
         )}
       </ResizablePanel>

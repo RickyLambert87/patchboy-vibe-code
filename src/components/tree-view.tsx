@@ -20,13 +20,17 @@ export const TreeView = ({ data, value, onSelect }: TreeViewProps) => {
   return (
     <div
       role="tree"
-      aria-label="Project files"
-      className="h-full w-full overflow-y-auto bg-sidebar text-sidebar-foreground p-2"
+      aria-label="Project source files"
+      className="h-full w-full overflow-y-auto bg-[#1A1C19] text-[#F2F4EE] p-2.5"
     >
-      <ul className="space-y-0.5">
+      <ul className="space-y-1">
         {data.map((item, index) => (
           <TreeNodeItem
-            key={Array.isArray(item) ? `folder-${item[0]}-${index}` : `file-${item}-${index}`}
+            key={
+              Array.isArray(item)
+                ? `folder-${item[0]}-${index}`
+                : `file-${item}-${index}`
+            }
             item={item}
             selectedValue={value}
             onSelect={onSelect}
@@ -63,9 +67,10 @@ const TreeNodeItem = ({
           type="button"
           onClick={() => onSelect?.(currentPath)}
           className={cn(
-            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            isSelected &&
-              "bg-sidebar-accent text-sidebar-accent-foreground font-medium",
+            "flex w-full min-h-9 items-center gap-2 rounded px-2.5 py-1.5 text-left font-mono text-xs border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E]",
+            isSelected
+              ? "bg-[#C8FF2E]/12 border-[#C8FF2E]/40 text-[#C8FF2E] font-bold"
+              : "text-[#B8BEB2] hover:bg-[#222521] hover:text-[#F2F4EE]",
           )}
         >
           <FileIcon className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
@@ -84,7 +89,7 @@ const TreeNodeItem = ({
         <CollapsibleTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left font-mono text-[11px] font-bold uppercase tracking-wider text-[#858C80] hover:bg-[#222521] hover:text-[#F2F4EE] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E]"
           >
             <ChevronRightIcon
               className="size-3.5 shrink-0 transition-transform"
@@ -100,7 +105,7 @@ const TreeNodeItem = ({
         <CollapsibleContent>
           <ul
             role="group"
-            className="ml-3.5 mt-0.5 space-y-0.5 border-l border-sidebar-border pl-2"
+            className="ml-3 mt-1 space-y-1 border-l border-[#2E322C] pl-2"
           >
             {items.map((subItem, index) => (
               <TreeNodeItem

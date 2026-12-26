@@ -1,1 +1,8 @@
-<svg id="logo-44" width="41" height="40" viewBox="0 0 41 40" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M20 0C8.9543 0 0 8.9543 0 20C11.0457 20 20 11.0457 20 0Z" fill="#df9b8e" class="ccustom"></path> <path d="M20 40C31.0457 40 40 31.0457 40 20C28.9543 20 20 28.9543 20 40Z" fill="#df9b8e" class="ccustom"></path> <path d="M20 0C31.0457 0 40 8.9543 40 20C28.9543 20 20 11.0457 20 0Z" fill="#C96342" class="ccompli2"></path> <path d="M20 40C8.9543 40 -9.65645e-07 31.0457 0 20C11.0457 20 20 28.9543 20 40Z" fill="#C96342" class="ccompli2"></path> </svg>
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="1" y="1" width="26" height="26" rx="6" fill="#0A0B0A" stroke="#3C423A" stroke-width="1.5" />
+  <circle cx="9" cy="9" r="3" stroke="#C8FF2E" stroke-width="1.6" />
+  <circle cx="19" cy="9" r="2.5" stroke="#535B50" stroke-width="1.5" />
+  <circle cx="9" cy="19" r="2.5" stroke="#535B50" stroke-width="1.5" />
+  <circle cx="19" cy="19" r="3" stroke="#C8FF2E" stroke-width="1.6" />
+  <path d="M11 11C13.5 13.5 14.5 14.5 17 17" stroke="#C8FF2E" stroke-width="2" stroke-linecap="round" />
+</svg>

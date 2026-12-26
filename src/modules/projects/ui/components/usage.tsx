@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { CrownIcon } from "lucide-react";
 import { formatDuration, intervalToDuration } from "date-fns";
-
-import { Button } from "@/components/ui/button";
 
 interface Props {
   points: number;
@@ -36,25 +33,20 @@ export const Usage = ({ points, msBeforeNext }: Props) => {
   const creditLabel = points === 1 ? "credit" : "credits";
 
   return (
-    <div className="rounded-t-xl bg-background border border-b-0 p-2.5">
-      <div className="flex items-center gap-x-2">
-        <div>
-          <p className="text-sm tabular-nums">
-            {points} {hasProAccess ? "" : "free "}
-            {creditLabel} remaining
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Resets in {resetTime}
-          </p>
-        </div>
-        {!hasProAccess && (
-          <Button asChild size="sm" variant="tertiary" className="ml-auto">
-            <Link href="/pricing">
-              <CrownIcon aria-hidden="true" /> Upgrade
-            </Link>
-          </Button>
-        )}
-      </div>
+    <div className="flex items-center justify-between gap-2 pb-2 font-mono text-[11px] text-[#858C80]">
+      <span className="tabular-nums truncate">
+        <strong className="text-[#C8FF2E]">{points}</strong>{" "}
+        {hasProAccess ? "" : "free "}
+        {creditLabel} left · resets in {resetTime}
+      </span>
+      {!hasProAccess && (
+        <Link
+          href="/pricing"
+          className="text-[#FF8A65] font-bold uppercase tracking-wider hover:underline shrink-0"
+        >
+          Pro
+        </Link>
+      )}
     </div>
   );
 };
